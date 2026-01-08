@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>GlassReader Pro</title>
+  <style>
+    /* --- ESTILOS LIQUID GLASS & THEME --- */
+    :root {
+      --app-opacity: 0.95; 
+      --accent: #0a84ff;
+      --accent-glow: rgba(10, 132, 255, 0.4);
+      --card-width: 240px;
+      
+      --bg-base: 10, 10, 10;
+      --glass-panel: rgba(30, 30, 30, 0.6);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --glass-highlight: rgba(255, 255, 255, 0.1);
+      --text-main: #ffffff;
+      --text-muted: #98989d;
+      --blur: 50px;
+      --ease-apple: cubic-bezier(0.25, 1, 0.5, 1);
+    }
+
+    .hidden { display: none !important; }
+    * { box-sizing: border-box; user-select: none; outline: none; }
+    
+    body { 
+        margin: 0; padding: 0; 
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+        background: rgba(var(--bg-base), var(--app-opacity)); 
+        color: var(--text-main); 
+        height: 100vh; width: 100vw;
+        display: flex; flex-direction: column; overflow: hidden; 
+        transition: background 0.3s;
+    }
+
+    /* OPTIMIZACIÓN GPU */
+    #view-library, .reader-spread { will-change: transform, opacity; }
+
+    /* ORBES DE FONDO */
+    body::before, body::after { 
+        content: ''; position: absolute; width: 60vw; height: 60vw; 
+        border-radius: 50%; filter: blur(140px); opacity: 0.12; z-index: -1; pointer-events: none; 
+    }
+    body::before { background: radial-gradient(circle, var(--accent), transparent 70%); top: -20%; left: -10%; }
+    body::after { background: radial-gradient(circle, var(--accent), transparent 70%); bottom: -20%; right: -10%; }
+
+    /* BARRA TITULO */
+    #title-bar { 
+        height: 40px; min-height: 40px; flex-shrink: 0;
+        display: flex; justify-content: space-between; align-items: center; 
+        padding: 0 20px; -webkit-app-region: drag; z-index: 100; 
+        background: rgba(0,0,0,0.2);
+    }
+    .app-logo { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: rgba(255,255,255,0.9); text-transform: uppercase; }
+    .win-controls { display: flex; gap: 8px; -webkit-app-region: no-drag; }
+    .win-btn { width: 12px; height: 12px; border-radius: 50%; border: none; cursor: pointer; transition: 0.2s; position: relative; }
+    .close { background: #ff453a; } .min { background: #ff9f0a; } .max { background: #30d158; }
+    .win-btn:hover { transform: scale(1.1); filter: brightness(1.2); }
+
+    /* LAYOUT PRINCIPAL - SOLIDO */
+    #layout { 
+        display: flex; flex: 1; gap: 20px; 
+        padding: 10px 20px 20px 20px; 
+        height: calc(100vh - 40px); 
+        overflow: hidden; 
+        min-height: 0; /* --- FIX BUG 1: Permite encogerse sin romper flex --- */
+    }
+    
+    /* SIDEBAR */
+    #sidebar { 
+        width: 250px; min-width: 250px; 
+        background: var(--glass-panel); 
+        backdrop-filter: blur(var(--blur)); 
+        -webkit-backdrop-filter: blur(var(--blur));
+        border: 1px solid var(--glass-border); 
+        border-radius: 18px; padding: 25px 15px; 
+        display: flex; flex-direction: column; gap: 4px; 
+        box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+        height: 100%; 
+        overflow-y: auto; 
+    }
+    .nav-label { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin: 15px 0 8px 12px; letter-spacing: 1px; }
+    .nav-item { 
+        display: flex; align-items: center; gap: 14px; padding: 12px 14px; 
+        border-radius: 12px; color: var(--text-muted); font-size: 13px; font-weight: 600; 
+        cursor: pointer; transition: all 0.2s var(--ease-apple); flex-shrink: 0;
+    }
+    .nav-item:hover { background: var(--glass-highlight); color: white; }
+    .nav-item.active { background: var(--accent); color: white; box-shadow: 0 4px 15px var(--accent-glow); }
+    .nav-item svg { width: 18px; fill: currentColor; }
+
+    /* CONTENT AREA - CONTENEDOR SEGURO */
+    #content { 
+        flex: 1; background: var(--glass-panel); 
+        backdrop-filter: blur(var(--blur)); 
+        -webkit-backdrop-filter: blur(var(--blur));
+        border: 1px solid var(--glass-border); 
+        border-radius: 18px; 
+        display: flex; flex-direction: column; 
+        overflow: hidden; /* --- FIX BUG 1: Mantiene todo dentro --- */
+        position: relative; 
+        box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+        height: 100%; 
+        min-height: 0; /* --- FIX BUG 1: Previene overflow vertical --- */
+    }
+
+    /* TOOLBAR */
+    .toolbar { 
+        height: 70px; min-height: 70px; flex-shrink: 0; 
+        display: flex; align-items: center; justify-content: space-between; 
+        padding: 0 25px; border-bottom: 1px solid var(--glass-border); gap: 20px; 
+        background: rgba(0,0,0,0.1);
+    }
+    .search-group { flex: 1; max-width: 400px; position: relative; }
+    .search-box { 
+        width: 100%; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); 
+        padding: 10px 15px 10px 40px; border-radius: 10px; color: white; font-size: 13px; 
+        transition: 0.2s;
+    }
+    .search-box:focus { background: rgba(0,0,0,0.4); border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+    .search-icon { position: absolute; left: 12px; top: 11px; width: 16px; fill: var(--text-muted); pointer-events: none; }
+
+    .glass-select {
+        background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); color: var(--text-main);
+        padding: 8px 12px; border-radius: 8px; outline: none; cursor: pointer; font-size: 12px; font-family: inherit;
+    }
+    .glass-select option { background: #222; color: white; }
+    .sort-controls { display: flex; gap: 10px; }
+
+    .view-controls { display: flex; gap: 8px; align-items: center; border-left: 1px solid var(--glass-border); padding-left: 20px; }
+    .icon-btn { 
+        background: transparent; border: none; color: var(--text-muted); cursor: pointer; 
+        padding: 8px; border-radius: 8px; transition: 0.2s; display: flex; align-items: center; justify-content: center;
+    }
+    .icon-btn:hover { background: var(--glass-highlight); color: white; }
+    .icon-btn.active { color: var(--accent); background: rgba(255,255,255,0.05); }
+    .icon-btn svg { width: 20px; height: 20px; fill: currentColor; }
+
+    /* VISTAS SCROLLABLE */
+    .section-view { 
+        padding: 30px; 
+        overflow-y: auto; 
+        height: 100%; 
+        flex: 1; 
+        min-height: 0; 
+    }
+    .section-view::-webkit-scrollbar { width: 6px; }
+    .section-view::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 10px; }
+
+    /* GRID VIEW */
+    .grid-view { 
+        display: grid; 
+        grid-template-columns: repeat(auto-fill, minmax(var(--card-width), 1fr)); 
+        gap: 25px; 
+        padding-bottom: 50px;
+    }
+    .card { cursor: pointer; transition: transform 0.2s var(--ease-apple); position: relative; }
+    .card:hover { transform: translateY(-6px); }
+    .card-cover { 
+        aspect-ratio: 2/3; border-radius: 12px; overflow: hidden; background: rgba(20,20,20,0.5); 
+        position: relative; border: 1px solid var(--glass-border); 
+        box-shadow: 0 4px 15px rgba(0,0,0,0.3); transition: 0.2s;
+    }
+    .card:hover .card-cover { border-color: var(--accent); box-shadow: 0 10px 30px var(--accent-glow); }
+    .card-cover img, .card-cover canvas { width: 100%; height: 100%; object-fit: cover; }
+    .progress-bar-grid { position: absolute; bottom: 0; left: 0; height: 4px; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .card-title { margin-top: 12px; font-size: 13px; font-weight: 500; text-align: center; color: rgba(255,255,255,0.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* LIST VIEW */
+    .list-view { display: flex; flex-direction: column; gap: 8px; padding-bottom: 50px; }
+    .list-item { 
+        display: flex; align-items: center; gap: 20px; 
+        background: rgba(255,255,255,0.02); padding: 10px 15px; 
+        border-radius: 12px; border: 1px solid transparent; 
+        cursor: pointer; transition: 0.2s; height: 80px; flex-shrink: 0;
+    }
+    .list-item:hover { background: rgba(255,255,255,0.06); border-color: var(--glass-border); transform: translateX(5px); }
+    .list-thumb { 
+        width: 45px; height: 60px; border-radius: 6px; overflow: hidden; background: #000; flex-shrink: 0;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+    .list-thumb img, .list-thumb canvas { width: 100%; height: 100%; object-fit: cover; }
+    .list-details { flex: 1; display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+    .list-name { font-size: 14px; font-weight: 600; color: white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .list-meta { font-size: 11px; color: var(--text-muted); display: flex; gap: 10px; }
+    .tag { background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px; font-size: 10px; }
+    .list-progress-container { width: 150px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+    .progress-track { width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--accent); }
+    .progress-text { font-size: 11px; color: var(--text-muted); font-family: monospace; }
+
+    /* READER AREA */
+    #reader { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 2000; display: none; --reader-zoom: 60%; }
+    #reader-content { width: 100%; height: 100%; overflow-y: auto; overflow-x: hidden; display: flex; perspective: 1500px; }
+    
+    .mode-vertical { flex-direction: column; align-items: center; padding: 50px 0; }
+    .mode-vertical .page-wrapper { width: var(--reader-zoom); min-width: 300px; max-width: 100%; display: flex; justify-content: center; margin-bottom: 0; }
+    .mode-vertical img, .mode-vertical canvas { width: 100%; height: auto; display: block; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+    
+    /* MODO DOBLE Y SINGLE */
+    .reader-spread { 
+        display: flex; justify-content: center; align-items: center; 
+        width: 100%; height: 100%; 
+        gap: 0; 
+        transform-style: preserve-3d; 
+        transition: transform 0.4s var(--ease-apple), opacity 0.3s ease;
+    }
+    .turn-anim-next { transform: rotateY(-15deg) scale(0.9); opacity: 0.5; }
+    .turn-anim-prev { transform: rotateY(15deg) scale(0.9); opacity: 0.5; }
+
+    .spread-page { 
+        display: flex; height: 100%; 
+        justify-content: center; align-items: center; 
+        position: relative; overflow: hidden; 
+    }
+    
+    /* IMÁGENES DENTRO DEL LECTOR */
+    .spread-page img, .spread-page canvas { 
+        max-height: 100vh; 
+        width: auto;
+        object-fit: contain; 
+    }
+
+    /* --- FIX BUG 5: MODO DOBLE PAGINA (ESTRICTO 50% - Evita superposición) --- */
+    .mode-double .spread-page { 
+        flex: 0 0 50%; /* Forzamos tamaño fijo */
+        width: 50%; 
+        max-width: 50%;
+    }
+    .mode-double .spread-page:first-child { justify-content: flex-end; }
+    .mode-double .spread-page:last-child { justify-content: flex-start; }
+
+    /* --- FIX BUG 3: MODO SINGLE (PANTALLA COMPLETA) --- */
+    .mode-single .spread-page { 
+        flex: 0 0 100%; 
+        width: 100vw; 
+        height: 100vh;
+    }
+    /* Prioridad al ancho del viewport en Single Mode para imágenes apaisadas */
+    .mode-single .spread-page img, .mode-single .spread-page canvas {
+        width: 100vw; 
+        height: 100vh;
+        max-width: 100vw;
+        object-fit: contain; 
+    }
+
+    /* HUD */
+    #reader-hud {
+        position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+        background: rgba(30, 30, 30, 0.85); 
+        backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        padding: 15px 25px; border-radius: 24px;
+        display: flex; flex-direction: column; gap: 10px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+        min-width: 380px; z-index: 2002;
+        transition: 0.3s var(--ease-apple);
+    }
+    #reader-hud.hidden { opacity: 0; pointer-events: none; transform: translate(-50%, 50px) scale(0.9); }
+    .hud-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
+    .controls-row { padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.1); gap: 18px; }
+
+    input[type=range] { -webkit-appearance: none; background: transparent; }
+    input[type=range]::-webkit-slider-thumb {
+        -webkit-appearance: none; height: 16px; width: 16px; border-radius: 50%;
+        background: white; cursor: pointer; margin-top: -6px; box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+        width: 100%; height: 4px; cursor: pointer; background: rgba(255,255,255,0.2); border-radius: 2px;
+    }
+    #reader-slider::-webkit-slider-runnable-track {
+        background: linear-gradient(var(--accent), var(--accent)) no-repeat;
+        background-size: 0% 100%; background-color: rgba(255,255,255,0.15);
+    }
+    .slider-container { position: relative; width: 100%; display: flex; align-items: center; }
+    #reader-slider { width: 100%; }
+    .scrub-preview {
+        position: absolute; top: -40px; left: 0; transform: translateX(-50%);
+        background: rgba(20,20,20,0.9); color: white; border: 1px solid rgba(255,255,255,0.2);
+        padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700;
+        opacity: 0; pointer-events: none; transition: 0.2s;
+    }
+    .hud-btn { 
+        width: 36px; height: 36px; border-radius: 10px; background: transparent; border: none; 
+        color: rgba(255,255,255,0.6); cursor: pointer; display: flex; justify-content: center; align-items: center; transition: 0.2s; 
+    }
+    .hud-btn:hover { color: white; background: rgba(255,255,255,0.1); }
+    .hud-btn.active { background: var(--accent); color: white; box-shadow: 0 0 15px var(--accent-glow); }
+    
+    .setting-block { background: rgba(255,255,255,0.03); padding: 20px; border-radius: 16px; border: 1px solid var(--glass-border); margin-bottom: 20px; }
+    .setting-title { margin: 0 0 15px 0; font-size: 14px; font-weight: 600; color: white; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px; }
+    .setting-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; font-size: 13px; color: #ccc; }
+    .color-options { display: flex; gap: 10px; }
+    .color-circle { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: 0.2s; }
+    .color-circle.active { border-color: white; transform: scale(1.1); }
+    .switch { position: relative; display: inline-block; width: 40px; height: 22px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(255,255,255,0.1); transition: .4s; border-radius: 34px; }
+    .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; box-shadow: 0 2px 5px rgba(0,0,0,0.3); }
+    input:checked + .slider { background-color: var(--accent); }
+    input:checked + .slider:before { transform: translateX(18px); }
+    .btn { background: rgba(255,255,255,0.1); border: 1px solid var(--glass-border); color: white; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; transition: 0.2s; }
+    .btn:hover { background: rgba(255,255,255,0.2); }
+    .loading { background: #111 url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" fill="none" stroke="%23333" stroke-width="8" r="35" stroke-dasharray="164 56"><animateTransform attributeName="transform" type="rotate" repeatCount="indefinite" dur="1s" values="0 50 50;360 50 50"/></circle></svg>') no-repeat center center; background-size: 40px; min-height: 400px; display: block; }
+  </style>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';</script>
+</head>
+<body>
+
+  <div id="title-bar">
+    <div class="app-logo">GlassReader Pro</div>
+    <div class="win-controls">
+      <button class="win-btn min" onclick="win('min')"></button>
+      <button class="win-btn max" onclick="win('max')"></button>
+      <button class="win-btn close" onclick="win('close')"></button>
+    </div>
+  </div>
+
+  <div id="layout">
+    <div id="sidebar">
+        <div class="nav-label">Explorar</div>
+        <div class="nav-item active" id="nav-library" onclick="nav('library')"></div>
+        <div class="nav-label">Sistema</div>
+        <div class="nav-item" id="nav-settings" onclick="nav('settings')"></div>
+    </div>
+
+    <div id="content">
+        <div class="toolbar" id="main-toolbar">
+            <div class="search-group">
+                <svg class="search-icon" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+                <input type="text" class="search-box" placeholder="Buscar cómics..." onkeyup="app.filter(this.value)">
+            </div>
+            
+            <div class="sort-controls">
+                <select class="glass-select" onchange="app.sortLib(this.value)">
+                    <option value="recent">Recientes</option>
+                    <option value="az">A - Z</option>
+                    <option value="za">Z - A</option>
+                    <option value="size">Tamaño</option>
+                </select>
+                <select class="glass-select" id="folder-filter" onchange="app.filterFolder(this.value)">
+                    <option value="all">Todas las carpetas</option>
+                </select>
+            </div>
+
+            <div class="view-controls">
+                <button class="icon-btn active" id="btn-grid" onclick="app.setView('grid')"></button>
+                <button class="icon-btn" id="btn-list" onclick="app.setView('list')"></button>
+            </div>
+        </div>
+
+        <div id="view-library" class="section-view"></div>
+        
+        <div id="view-settings" class="section-view hidden">
+             <div class="setting-block">
+                <h3 class="setting-title">Personalización</h3>
+                <div class="setting-row">
+                    <span>Transparencia Fondo</span>
+                    <input type="range" min="30" max="100" value="95" oninput="app.setOpacity(this.value)" style="width:120px">
+                </div>
+                <div class="setting-row">
+                    <span>Tamaño de Portadas (Grid)</span>
+                    <input type="range" min="150" max="350" value="240" oninput="app.setZoom(this.value)" style="width:120px">
+                </div>
+                <div class="setting-row">
+                    <span>Color de Acento</span>
+                    <div class="color-options">
+                        <div class="color-circle active" style="background:#0a84ff" onclick="app.setAccent('#0a84ff', this)"></div>
+                        <div class="color-circle" style="background:#bf5af2" onclick="app.setAccent('#bf5af2', this)"></div>
+                        <div class="color-circle" style="background:#ff9f0a" onclick="app.setAccent('#ff9f0a', this)"></div>
+                        <div class="color-circle" style="background:#30d158" onclick="app.setAccent('#30d158', this)"></div>
+                        <div class="color-circle" style="background:#ff375f" onclick="app.setAccent('#ff375f', this)"></div>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <span>Animación de Página 3D</span>
+                    <label class="switch">
+                        <input type="checkbox" id="chk-anim" checked onchange="app.toggleAnim(this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+             </div>
+
+             <div class="setting-block">
+                <h3 class="setting-title">Bibliotecas</h3>
+                <div id="folder-list"></div>
+                <button class="btn" onclick="app.addFolder()" style="margin-top:10px">+ Añadir Ruta</button>
+             </div>
+
+             <div class="setting-block">
+                <h3 class="setting-title">Mantenimiento</h3>
+                <div class="setting-row">
+                    <span>Si las portadas fallan o hay errores, borra la caché.</span>
+                    <button class="btn" onclick="app.clearCache()" style="color:#ff453a; border-color:rgba(255,69,58,0.3)">Resetear Base de Datos</button>
+                </div>
+             </div>
+        </div>
+    </div>
+  </div>
+
+  <div id="reader">
+      <div id="reader-content" onclick="app.toggleHUD()"></div>
+      
+      <div id="reader-hud">
+          <div class="hud-row progress-row" style="font-family: monospace; font-size: 12px; color: #ccc;">
+              <span id="page-current">1</span>
+              <div class="slider-container">
+                  <input type="range" id="reader-slider" min="0" max="100" value="0" 
+                         oninput="app.scrubInput(this.value)" 
+                         onchange="app.scrubChange(this.value)">
+                  <div class="scrub-preview" id="scrub-bubble">1</div>
+              </div>
+              <span id="page-total">100</span>
+          </div>
+          
+          <div class="hud-row controls-row">
+              <button class="hud-btn" id="mode-vertical" onclick="app.setReadMode('vertical', event)"></button>
+              <button class="hud-btn" id="mode-single" onclick="app.setReadMode('single', event)"></button>
+              <button class="hud-btn" id="mode-double" onclick="app.setReadMode('double', event)"></button>
+              <div style="width:1px; height:20px; background:rgba(255,255,255,0.1)"></div>
+              <button class="hud-btn" onclick="app.closeReader(event)" style="color:#ff453a"></button>
+          </div>
+      </div>
+  </div>
+
+<script>
+    const { ipcRenderer } = require('electron');
+
+    const ICONS = {
+        library: '<svg viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/></svg> Biblioteca',
+        settings: '<svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.58 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg> Ajustes',
+        grid: '<svg viewBox="0 0 24 24"><path d="M4 11h5V5H4v6zm0 7h5v-6H4v6zm6 0h5v-6h-5v6zm6 0h5v-6h-5v6zm-6-7h5V5h-5v6zm6-6v6h5V5h-5z"/></svg>',
+        list: '<svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>',
+        vertical: '<svg viewBox="0 0 24 24"><path d="M16 1H8C6.34 1 5 2.34 5 4v16c0 1.66 1.34 3 3 3h8c1.66 0 3-1.34 3-3V4c0-1.66-1.34-3-3-3zm0 16v-2h10v2c0 .55-.45 1-1 1H8c-.55 0-1-.45-1-1zm0-4h10v-6H7v6z"/></svg>',
+        single: '<svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z"/></svg>',
+        double: '<svg viewBox="0 0 24 24"><path d="M21 5c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h-9V5h7c.55 0 1 .45 1 1zm-11 0H3c.55 0 1 .45 1 1v10c0 1.1.9 2 2 2h7V5z"/></svg>',
+        close: '<svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>'
+    };
+    const setIcon = (id, key) => { const el = document.getElementById(id); if(el) el.innerHTML = ICONS[key]; };
+
+    const app = {
+        state: { 
+            books: [], filteredBooks: [], view: 'grid', 
+            filterText: '', activeFolder: 'all', sortMode: 'recent', 
+            paths: [], currentBook: null, readMode: 'vertical', page: 0, 
+            zoom: 240, readerZoomVal: 60, isScrubbing: false,
+            animEnabled: true
+        },
+        observer: null,
+        pdfDoc: null,
+
+        init: async () => {
+            setTimeout(() => window.win('max'), 500);
+
+            // --- FIX BUG 2: Recuperar carpeta guardada de sesión anterior ---
+            const savedFolder = localStorage.getItem('activeFolder');
+            if (savedFolder) app.state.activeFolder = savedFolder;
+
+            Object.keys(ICONS).forEach(k => { 
+                const el = document.getElementById(`nav-${k}`)||document.getElementById(`btn-${k}`)||document.getElementById(`mode-${k}`); 
+                if(el) el.innerHTML=ICONS[k]; 
+            });
+            setIcon('nav-library', 'library'); setIcon('nav-settings', 'settings'); 
+            const hudClose = document.querySelector('#reader-hud .controls-row button:last-child');
+            if(hudClose) hudClose.innerHTML = ICONS.close;
+            
+            const s = await ipcRenderer.invoke('get-settings');
+            app.state.paths = s.paths;
+            app.loadLib();
+            
+            app.observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        app.loadImage(entry.target);
+                        app.observer.unobserve(entry.target);
+                    }
+                });
+            }, { rootMargin: '300px' });
+            
+            document.getElementById('view-library').addEventListener('wheel', (e)=>{ 
+                if(e.ctrlKey && app.state.view==='grid'){ 
+                    e.preventDefault(); 
+                    let z = app.state.zoom-(e.deltaY*0.5);
+                    if(z<150)z=150; if(z>350)z=350;
+                    app.setZoom(z);
+                } 
+            });
+
+            document.getElementById('reader').addEventListener('wheel', (e) => {
+                if (app.state.readMode === 'vertical' && e.ctrlKey) {
+                    e.preventDefault();
+                    app.changeReaderZoom(e.deltaY > 0 ? -5 : 5);
+                }
+            });
+        },
+
+        loadLib: async () => { 
+            app.state.books = await ipcRenderer.invoke('load-library'); 
+            app.updateFolderFilter(); 
+            app.applyFilters(); 
+        },
+        updateFolderFilter: () => {
+            const folders = [...new Set(app.state.books.map(b => b.folder))];
+            const sel = document.getElementById('folder-filter'); if(!sel) return;
+            sel.innerHTML = '<option value="all">Todas las carpetas</option>';
+            folders.forEach(f => sel.innerHTML += `<option value="${f}">${f.split(/[\\/]/).pop()}</option>`);
+            
+            // --- FIX BUG 2: Aplicar la carpeta guardada al select visual ---
+            if(folders.includes(app.state.activeFolder)) {
+                sel.value = app.state.activeFolder;
+            } else {
+                app.state.activeFolder = 'all'; // Si carpeta no existe, reset
+                sel.value = 'all';
+            }
+        },
+        sortLib: (mode) => { app.state.sortMode = mode; app.applyFilters(); },
+        
+        // --- FIX BUG 2: Guardar carpeta en LocalStorage ---
+        filterFolder: (f) => { 
+            app.state.activeFolder = f; 
+            localStorage.setItem('activeFolder', f);
+            app.applyFilters(); 
+        },
+        filter: (v) => { app.state.filterText = v; app.applyFilters(); },
+
+        applyFilters: () => {
+            let res = app.state.books.filter(b => 
+                b.name.toLowerCase().includes(app.state.filterText.toLowerCase()) &&
+                (app.state.activeFolder === 'all' || b.folder === app.state.activeFolder)
+            );
+            if (app.state.sortMode === 'recent') res.sort((a,b) => (b.progress.lastRead||0)-(a.progress.lastRead||0));
+            else if (app.state.sortMode === 'az') res.sort((a,b) => a.name.localeCompare(b.name));
+            else if (app.state.sortMode === 'za') res.sort((a,b) => b.name.localeCompare(a.name));
+            else if (app.state.sortMode === 'size') res.sort((a,b) => b.sizeBytes - a.sizeBytes);
+            app.state.filteredBooks = res;
+            app.renderLib();
+        },
+
+        renderLib: () => {
+            const container = document.getElementById('view-library');
+            container.innerHTML = '';
+            container.className = `section-view ${app.state.view}-view`;
+            if(app.state.view === 'grid') container.style.setProperty('--card-width', `${app.state.zoom}px`);
+            else container.style.removeProperty('--card-width');
+
+            app.state.filteredBooks.forEach(b => {
+                const pct = b.progress.total ? Math.round((b.progress.current / b.progress.total)*100) : 0;
+                const cover = b.cover;
+                const el = document.createElement('div');
+                el.onclick = () => app.openBook(b.path);
+                
+                const coverHtml = (!cover && b.type === 'PDF') ? 
+                    `<canvas class="thumb-canvas" id="c-${b.id}"></canvas>` : 
+                    `<img src="${cover || ''}" loading="lazy" onerror="this.style.opacity=0.3;this.src=''">`;
+                
+                if (app.state.view === 'grid') {
+                    el.className = 'card';
+                    el.innerHTML = `
+                        <div class="card-cover">
+                            ${pct>0 ? `<div class="progress-bar-grid" style="width:${pct}%"></div>` : ''}
+                            ${coverHtml}
+                        </div>
+                        <div class="card-title">${b.name}</div>
+                    `;
+                } else {
+                    el.className = 'list-item';
+                    el.innerHTML = `
+                        <div class="list-thumb">${coverHtml}</div>
+                        <div class="list-details">
+                            <div class="list-name">${b.name}</div>
+                            <div class="list-meta">
+                                <span class="tag">${b.type}</span>
+                                <span class="tag">${b.size}</span>
+                            </div>
+                        </div>
+                        <div class="list-progress-container">
+                             <div class="progress-text">${pct}% completado</div>
+                             <div class="progress-track">
+                                <div class="progress-fill" style="width:${pct}%"></div>
+                             </div>
+                        </div>
+                    `;
+                }
+                container.appendChild(el);
+                if(!cover && b.type === 'PDF') requestIdleCallback(() => app.genPDFCover(b.path, b.id));
+            });
+        },
+
+        genPDFCover: async (path, id) => {
+            try {
+                const cvs = document.getElementById(`c-${id}`); if(!cvs) return;
+                const pdf = await pdfjsLib.getDocument(`file://${path}`).promise;
+                const page = await pdf.getPage(1);
+                const vp = page.getViewport({ scale: 0.5 });
+                const ctx = cvs.getContext('2d'); cvs.width = vp.width; cvs.height = vp.height;
+                await page.render({ canvasContext: ctx, viewport: vp }).promise;
+                const dataUrl = cvs.toDataURL('image/jpeg', 0.8);
+                const saved = await ipcRenderer.invoke('save-cover-cache', { id, dataUrl });
+                const book = app.state.books.find(b => b.id === id); if(book) book.cover = saved;
+            } catch(e){}
+        },
+
+        openBook: async (path) => {
+            // 1. Obtener datos guardados
+            const res = await ipcRenderer.invoke('open-book-session', path);
+            if(res.type === 'error') return;
+            
+            document.getElementById('reader').style.display = 'block';
+            app.state.currentBook = { ...res, path };
+            
+            // --- FIX BUG 4: Cargar documento y total de páginas ANTES de setear la página actual ---
+            if(res.type === 'pdf') {
+                try {
+                    app.state.pdfDoc = await pdfjsLib.getDocument(`file://${path}`).promise;
+                    app.state.currentBook.total = app.state.pdfDoc.numPages;
+                } catch(e) { console.error("Error PDF", e); return; }
+            } else {
+                app.state.pdfDoc = null;
+            }
+
+            // --- FIX BUG 4: La lógica de página segura ocurre AQUI, tras cargar el PDF ---
+            let safePage = res.startPage || 0;
+            if(safePage >= app.state.currentBook.total) safePage = 0;
+            app.state.page = safePage;
+            
+            const slider = document.getElementById('reader-slider');
+            slider.max = app.state.currentBook.total - 1;
+            document.getElementById('page-total').innerText = app.state.currentBook.total;
+            
+            document.getElementById('reader-hud').classList.remove('hidden');
+            app.renderReader();
+        },
+
+        getMeta: async (idx) => {
+            if(idx >= app.state.currentBook.total) return null;
+            if(app.state.currentBook.type === 'pdf') {
+                const p = await app.state.pdfDoc.getPage(idx + 1);
+                const vp = p.getViewport({scale:1});
+                return { isLandscape: vp.width > vp.height };
+            } else {
+                const base64 = await ipcRenderer.invoke('get-page-image', idx);
+                return new Promise((resolve) => {
+                    const img = new Image();
+                    img.onload = () => resolve({ isLandscape: img.width > img.height, src: base64 });
+                    img.onerror = () => resolve({ isLandscape: false, src: null });
+                    img.src = base64;
+                });
+            }
+        },
+
+        loadImage: async (targetEl) => {
+            const index = parseInt(targetEl.dataset.index);
+            const book = app.state.currentBook;
+            if (book.type === 'pdf' && app.state.pdfDoc) {
+                try {
+                    const page = await app.state.pdfDoc.getPage(index + 1);
+                    const scale = app.state.readMode === 'vertical' ? 1.5 : 2;
+                    const vp = page.getViewport({ scale: scale });
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+                    await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+                    if(targetEl.parentNode) targetEl.parentNode.replaceChild(canvas, targetEl);
+                } catch(e) {}
+            } else {
+                const base64 = await ipcRenderer.invoke('get-page-image', index);
+                if (base64) { targetEl.src = base64; targetEl.classList.remove('loading'); }
+                else { targetEl.style.minHeight = "200px"; targetEl.style.background = "#222"; targetEl.classList.remove('loading'); }
+            }
+        },
+
+        // --- FUNCIONES UI ---
+        changeReaderZoom: (delta) => {
+            let newZoom = app.state.readerZoomVal + delta;
+            if (newZoom < 20) newZoom = 20; if (newZoom > 100) newZoom = 100;
+            app.state.readerZoomVal = newZoom;
+            document.getElementById('reader').style.setProperty('--reader-zoom', `${newZoom}%`);
+        },
+        setOpacity: (val) => document.documentElement.style.setProperty('--app-opacity', val / 100),
+        setZoom: (val) => { app.state.zoom = val; app.renderLib(); },
+        toggleAnim: (checked) => { app.state.animEnabled = checked; },
+        setAccent: (color, el) => {
+            document.documentElement.style.setProperty('--accent', color);
+            const r = parseInt(color.slice(1,3),16), g=parseInt(color.slice(3,5),16), b=parseInt(color.slice(5,7),16);
+            document.documentElement.style.setProperty('--accent-glow', `rgba(${r},${g},${b},0.4)`);
+            document.querySelectorAll('.color-circle').forEach(c=>c.classList.remove('active'));
+            el.classList.add('active');
+        },
+
+        // --- SCRUBBING ---
+        scrubInput: (val) => {
+            app.state.isScrubbing = true; 
+            const pageNum = parseInt(val);
+            document.getElementById('page-current').innerText = pageNum + 1;
+            const slider = document.getElementById('reader-slider');
+            const percent = (pageNum / slider.max) * 100;
+            const bubble = document.getElementById('scrub-bubble');
+            bubble.style.left = `${percent}%`;
+            bubble.innerText = pageNum + 1;
+            bubble.style.opacity = '1';
+            slider.style.backgroundSize = `${percent}% 100%`;
+        },
+
+        scrubChange: (val) => {
+            app.state.isScrubbing = false; 
+            app.state.page = parseInt(val);
+            document.getElementById('reader-slider').blur(); 
+            document.getElementById('scrub-bubble').style.opacity = '0';
+            app.saveProgress();
+            
+            if(app.state.readMode === 'vertical') {
+                 const c = document.getElementById('reader-content');
+                 const target = c.children[app.state.page];
+                 if(target) target.scrollIntoView({behavior: "auto", block: "start"});
+            } else {
+                 app.renderReader(); 
+            }
+        },
+
+        updateHUD: () => {
+            if(app.state.isScrubbing) return; 
+            const slider = document.getElementById('reader-slider');
+            slider.value = app.state.page;
+            const percent = (app.state.page / slider.max) * 100;
+            slider.style.backgroundSize = `${percent}% 100%`;
+            document.getElementById('page-current').innerText = app.state.page + 1;
+        },
+
+        // --- LOGICA DE NAVEGACION ---
+        navigate: (direction) => { 
+            const isDouble = app.state.readMode === 'double';
+            let step = 1;
+
+            if (isDouble) {
+                step = 2;
+                if (app.state.page === 0 && direction === 1) step = 1;
+                if (app.state.page === 1 && direction === -1) step = 1;
+            }
+
+            let nextPage = app.state.page + (direction * step);
+            if (nextPage < 0) nextPage = 0;
+            if (nextPage >= app.state.currentBook.total) return; 
+
+            app.state.page = nextPage;
+            app.renderReader(direction === 1 ? 'next' : 'prev');
+            app.saveProgress();
+        },
+
+        saveProgress: () => {
+            const b = app.state.currentBook;
+            if(b) ipcRenderer.invoke('save-progress', { filePath: b.path, current: app.state.page, total: b.total });
+        },
+
+        // --- RENDERIZADO PRINCIPAL ---
+        renderReader: async (direction = 'none') => {
+            const c = document.getElementById('reader-content');
+            const { total } = app.state.currentBook;
+            
+            // --- FIX BUG 5: Limpieza explícita del contenedor en modos horizontales para evitar duplicados ---
+            if(app.state.readMode !== 'vertical') {
+                c.innerHTML = ''; 
+            }
+
+            c.className = `mode-${app.state.readMode}`;
+            if(app.state.readMode === 'vertical') document.getElementById('reader').style.setProperty('--reader-zoom', `${app.state.readerZoomVal}%`);
+            
+            app.updateHUD(); 
+
+            // MODO VERTICAL
+            if (app.state.readMode === 'vertical') {
+                if(c.childElementCount !== total) {
+                    c.innerHTML = ''; 
+                    for (let i = 0; i < total; i++) {
+                        const wrap = document.createElement('div');
+                        wrap.className = 'page-wrapper';
+                        const img = document.createElement('img');
+                        img.dataset.index = i; img.className = 'loading reader-page';
+                        wrap.appendChild(img); c.appendChild(wrap);
+                        app.observer.observe(img);
+                    }
+                    setTimeout(() => { const t = c.children[app.state.page]; if(t) t.scrollIntoView(); }, 50);
+                    
+                    c.onscroll = () => {
+                        if(app.state.isScrubbing) return; 
+                        const midscreen = c.scrollTop + (c.clientHeight / 2);
+                        for(let i=0; i<c.children.length; i++){
+                             const el = c.children[i];
+                             if(el.offsetTop <= midscreen && (el.offsetTop + el.offsetHeight) > midscreen){
+                                 if(app.state.page !== i) { 
+                                      app.state.page = i; 
+                                      app.updateHUD();
+                                      app.saveProgress();
+                                 }
+                                 break;
+                             }
+                        }
+                    };
+                }
+            } 
+            // MODO HORIZONTAL (SINGLE / DOUBLE)
+            else {
+                c.onscroll = null;
+                const spread = document.createElement('div'); 
+                spread.className = 'reader-spread';
+                
+                if(app.state.animEnabled && direction !== 'none') {
+                    const animClass = direction === 'next' ? 'turn-anim-next' : 'turn-anim-prev';
+                    spread.classList.add(animClass);
+                    setTimeout(() => spread.classList.remove(animClass), 400);
+                }
+
+                const mountPage = async (idx) => {
+                    const cont = document.createElement('div'); 
+                    cont.className = 'spread-page'; 
+                    spread.appendChild(cont);
+                    
+                    if(app.state.currentBook.type === 'pdf') {
+                         try {
+                             const page = await app.state.pdfDoc.getPage(idx + 1);
+                             const vp = page.getViewport({ scale: 2 });
+                             const canvas = document.createElement('canvas');
+                             canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+                             cont.appendChild(canvas);
+                             await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+                         } catch(e){}
+                    } else {
+                         const img = document.createElement('img');
+                         img.style.opacity = '0'; img.style.transition = 'opacity 0.2s';
+                         cont.appendChild(img);
+                         const src = await ipcRenderer.invoke('get-page-image', idx);
+                         if(src) { img.src = src; img.onload = ()=> img.style.opacity='1'; }
+                    }
+                };
+
+                if (app.state.readMode === 'single') {
+                    await mountPage(app.state.page);
+                } 
+                else {
+                    const p1 = app.state.page;
+                    const meta1 = await app.getMeta(p1);
+                    if (meta1 && meta1.isLandscape) {
+                        await mountPage(p1);
+                    } else {
+                        await mountPage(p1);
+                        if (p1 + 1 < total) {
+                            const meta2 = await app.getMeta(p1 + 1);
+                            if (meta2 && !meta2.isLandscape) {
+                                await mountPage(p1 + 1);
+                            }
+                        }
+                    }
+                }
+                c.appendChild(spread);
+            }
+        },
+
+        closeReader: () => {
+            app.saveProgress();
+            document.getElementById('reader').style.display = 'none';
+            document.getElementById('reader-content').innerHTML = '';
+            app.state.pdfDoc = null; app.state.currentBook = null;
+            app.loadLib();
+        },
+
+        setReadMode: (m, e) => { 
+            if(e) e.stopPropagation(); 
+            app.state.readMode = m; 
+            document.querySelectorAll('.hud-btn').forEach(b=>b.classList.remove('active')); 
+            document.getElementById(`mode-${m}`).classList.add('active'); 
+            app.renderReader(); 
+        },
+        toggleHUD: () => document.getElementById('reader-hud').classList.toggle('hidden'),
+        setView: (v) => { 
+            app.state.view = v; 
+            document.querySelectorAll('.icon-btn').forEach(b => b.classList.remove('active')); 
+            document.getElementById(`btn-${v}`).classList.add('active'); 
+            app.renderLib(); 
+        },
+        addFolder: async () => { 
+            const p = await ipcRenderer.invoke('add-folder'); 
+            if(p){ 
+                app.state.paths = p; 
+                app.renderFolders(); 
+                app.loadLib(); 
+            } 
+        },
+        renderFolders: () => { const d=document.getElementById('folder-list'); d.innerHTML=''; app.state.paths.forEach(p=>d.innerHTML+=`<div class="path-item">${p}<span onclick="app.removeFolder('${p.replace(/\\/g,'\\\\')}')" style="cursor:pointer;color:#ff453a">✖</span></div>`); },
+        removeFolder: async(p)=>{ const n=await ipcRenderer.invoke('remove-folder',p); app.state.paths=n; app.renderFolders(); app.loadLib(); },
+        clearCache: async()=>{ await ipcRenderer.invoke('clear-cache'); app.loadLib(); }
+    };
+
+    window.win = (a) => ipcRenderer.send('window-control', a);
+    window.nav = (p) => { document.querySelectorAll('.section-view').forEach(e=>e.classList.add('hidden')); document.getElementById(`view-${p}`).classList.remove('hidden'); document.getElementById('main-toolbar').style.display = p==='library'?'flex':'none'; document.querySelectorAll('.nav-item').forEach(e=>e.classList.remove('active')); document.getElementById(`nav-${p}`).classList.add('active'); };
+    
+    document.addEventListener('keydown', (e) => {
+        if(document.getElementById('reader').style.display==='block') {
+            if(document.activeElement.tagName === 'INPUT') return;
+            if(e.key==='Escape') app.closeReader();
+            
+            const isVertical = app.state.readMode === 'vertical';
+            if(!isVertical){
+                if(e.key==='ArrowRight' || e.key === ' ') { 
+                    app.navigate(1);
+                }
+                if(e.key==='ArrowLeft') { 
+                    app.navigate(-1);
+                }
+            }
+        }
+    });
+    app.init();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "name": "glassreader",
+  "version": "1.0.0",
+  "description": "",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^39.2.7"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "electron-store": "^8.1.0",
+    "mime-types": "^3.0.2",
+    "node-unrar-js": "^2.0.2",
+    "pdfjs-dist": "^2.16.105",
+    "uuid": "^13.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ByAnakin1/GlassReader.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ByAnakin1/GlassReader/issues"
+  },
+  "homepage": "https://github.com/ByAnakin1/GlassReader#readme"
+}
