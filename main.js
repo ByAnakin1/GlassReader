@@ -9,9 +9,48 @@ const Store = require('electron-store');
 const store = new Store();
 let mainWindow;
 
-// Cache directories
+// Cache covers
 const COVERS_DIR = path.join(app.getPath('userData'), 'covers');
 if (!fs.existsSync(COVERS_DIR)) fs.mkdirSync(COVERS_DIR);
+
+// --- GESTIÓN DE INSTANCIA ÚNICA (Para abrir desde Explorer) ---
+const gotTheLock = app.requestSingleInstanceLock();
+
+if (!gotTheLock) {
+    app.quit();
+} else {
+    app.on('second-instance', (event, commandLine, workingDirectory) => {
+        // Alguien intentó abrir una segunda instancia, enfocamos la principal
+        if (mainWindow) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.focus();
+            
+            // Intentar abrir el archivo que se pasó como argumento
+            const filePath = findFileInArgs(commandLine);
+            if (filePath) {
+                mainWindow.webContents.send('open-file-from-os', filePath);
+            }
+        }
+    });
+
+    app.whenReady().then(() => {
+        createWindow();
+        
+        // Verificar si se abrió la app directamente con un archivo (Doble clic inicial)
+        const filePath = findFileInArgs(process.argv);
+        if (filePath) {
+            // Esperar un poco a que cargue la ventana
+            setTimeout(() => {
+                mainWindow.webContents.send('open-file-from-os', filePath);
+            }, 1500);
+        }
+    });
+}
+
+function findFileInArgs(argv) {
+    // Buscar un argumento que termine en nuestras extensiones
+    return argv.find(arg => arg.match(/\.(cbz|cbr|pdf)$/i));
+}
 
 // --- SESIÓN DE LECTURA ---
 let currentBookSession = {
@@ -30,13 +69,16 @@ const naturalSort = (a, b) => a.localeCompare(b, undefined, { numeric: true, sen
 function createWindow() {
     mainWindow = new BrowserWindow({
         width: 1280, height: 850, minWidth: 1000, minHeight: 700,
-        title: 'GlassReader', frame: false, transparent: true, backgroundColor: '#00000000',
+        title: 'GlassReader', 
+        frame: false, 
+        transparent: true, 
+        backgroundColor: '#00000000',
+        icon: path.join(__dirname, 'build/icon.ico'), // <--- AÑADE ESTA LÍNEA
         webPreferences: { nodeIntegration: true, contextIsolation: false, webSecurity: false }
     });
     mainWindow.loadFile('index.html');
 }
 
-app.whenReady().then(createWindow);
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 
 // --- IPC HANDLERS ---
@@ -50,9 +92,25 @@ ipcMain.on('window-control', (e, a) => {
 
 ipcMain.handle('get-settings', () => ({ paths: store.get('libraryPaths') || [] }));
 
+// --- FAVORITOS ---
+ipcMain.handle('toggle-favorite', (e, id) => {
+    const favs = store.get('favorites') || [];
+    let newFavs;
+    if (favs.includes(id)) {
+        newFavs = favs.filter(f => f !== id); // Quitar
+    } else {
+        newFavs = [...favs, id]; // Añadir
+    }
+    store.set('favorites', newFavs);
+    return newFavs;
+});
+
+ipcMain.handle('get-favorites', () => store.get('favorites') || []);
+
 // --- CARGA DE BIBLIOTECA ---
 ipcMain.handle('load-library', async () => {
     const paths = store.get('libraryPaths') || [];
+    const favorites = store.get('favorites') || [];
     let libraryData = [];
 
     for (const folderPath of paths) {
@@ -95,7 +153,8 @@ ipcMain.handle('load-library', async () => {
                     size: (stats.size / (1024 * 1024)).toFixed(1) + ' MB',
                     type: path.extname(file).substring(1).toUpperCase(),
                     cover: coverSrc,
-                    progress
+                    progress,
+                    isFavorite: favorites.includes(fileId) // Flag de favorito
                 });
             } catch (err) { console.error("Error indexando:", file); }
         }
@@ -103,38 +162,35 @@ ipcMain.handle('load-library', async () => {
     return libraryData.sort((a, b) => (b.progress.lastRead || 0) - (a.progress.lastRead || 0));
 });
 
-// --- APERTURA DE LIBRO (CORREGIDO) ---
+// --- APERTURA DE LIBRO ---
 ipcMain.handle('open-book-session', async (e, filePath) => {
     try {
-        console.log(">> Solicitud de apertura:", filePath); // Log 1
+        console.log(">> Solicitud de apertura:", filePath); 
 
-        // 1. Verificar existencia real del archivo
+        // 1. Verificar archivo
         try {
             await fs.promises.access(filePath, fs.constants.R_OK);
         } catch (err) {
-            console.error("!! El archivo no es accesible o no existe:", filePath);
             return { type: 'error', message: 'No se encuentra el archivo (Revisa nombres con tildes)' };
         }
+
+        // --- FEATURE: JUMP LIST (Recientes en barra de tareas) ---
+        app.addRecentDocument(filePath);
 
         const ext = path.extname(filePath).toLowerCase();
         const fileId = getFileId(filePath);
         const saved = store.get(`progress.${fileId}`);
         const startPage = saved ? saved.current : 0;
         
-        // Reset sesión
         currentBookSession = { filePath, type: null, entries: [], zipInstance: null, rarBuffer: null };
 
-        // PDF
         if (ext === '.pdf') {
-            console.log(">> Es un PDF");
             return { type: 'pdf', total: 0, path: filePath, startPage }; 
         }
         
         let entries = [];
         
-        // CBZ
         if (ext === '.cbz') {
-            console.log(">> Procesando CBZ...");
             const zip = new AdmZip(filePath);
             currentBookSession.zipInstance = zip;
             entries = zip.getEntries()
@@ -143,27 +199,17 @@ ipcMain.handle('open-book-session', async (e, filePath) => {
                 .sort(naturalSort);
             currentBookSession.type = 'cbz';
         } 
-        // CBR
         else if (ext === '.cbr') {
-            console.log(">> Procesando CBR (Lectura de buffer)...");
-            // Usamos lectura asíncrona para no congelar
             const buf = await fs.promises.readFile(filePath);
             currentBookSession.rarBuffer = buf;
-            
-            console.log(">> Buffer leído. Extrayendo cabeceras RAR...");
             const ex = await createExtractorFromData({ data: buf });
-            
-            // Obtener lista de archivos del RAR
             const list = [...ex.getFileList().fileHeaders]
                 .filter(h => !h.flags.directory && isImage(h.name))
                 .map(h => h.name)
                 .sort(naturalSort);
-            
             entries = list;
             currentBookSession.type = 'cbr';
         }
-
-        console.log(`>> Libro procesado. Páginas encontradas: ${entries.length}`);
 
         if (entries.length === 0) {
              return { type: 'error', message: 'El archivo está vacío o dañado.' };

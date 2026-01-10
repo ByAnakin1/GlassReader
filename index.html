@@ -67,21 +67,13 @@
     }
 
     /* --- ANIMACIONES DE PÁGINA (MEJORADAS) --- */
-    /* Usamos 'will-change' para optimizar rendimiento */
     .reader-spread { 
         transform-style: preserve-3d; 
-        transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); /* Más rápido y fluido */
+        transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); 
         will-change: transform;
     }
-    
-    /* Animación lateral (Swipe) en lugar de rotación */
-    /* Al no usar opacity, eliminamos el fondo negro momentáneo */
-    .turn-anim-next { 
-        transform: translateX(-40px) scale(0.98); 
-    }
-    .turn-anim-prev { 
-        transform: translateX(40px) scale(0.98); 
-    }
+    .turn-anim-next { transform: translateX(-40px) scale(0.98); }
+    .turn-anim-prev { transform: translateX(40px) scale(0.98); }
 
     /* CSS Grid Variable */
     .grid-dynamic { grid-template-columns: repeat(auto-fill, minmax(var(--card-width), 1fr)); }
@@ -124,8 +116,7 @@
             </div>
             
             <div class="flex gap-2.5">
-                <select class="bg-black/20 border border-glass-border text-white py-2 px-3 rounded-lg outline-none text-xs cursor-pointer" onchange="app.sortLib(this.value)">
-                    <option value="recent" class="bg-[#222]">Recientes</option>
+                <select class="bg-black/20 border border-glass-border text-white py-2 px-3 rounded-lg outline-none text-xs cursor-pointer" id="sort-select" onchange="app.setSort(this.value)">
                     <option value="az" class="bg-[#222]">A - Z</option>
                     <option value="za" class="bg-[#222]">Z - A</option>
                     <option value="size" class="bg-[#222]">Tamaño</option>
@@ -136,6 +127,11 @@
             </div>
 
             <div class="flex gap-2 items-center border-l border-glass-border pl-5">
+                <button class="icon-btn p-2 rounded-lg text-[#98989d] hover:bg-glass-highlight hover:text-white transition-all active:text-accent active:bg-white/5" id="btn-recent" onclick="app.setSort('recent')" title="Recientes"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg></button>
+                <button class="icon-btn p-2 rounded-lg text-[#98989d] hover:bg-glass-highlight hover:text-white transition-all active:text-accent active:bg-white/5" id="btn-fav" onclick="app.toggleFilterFav()" title="Solo Favoritos"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></button>
+                
+                <div class="w-px h-4 bg-white/10 mx-1"></div>
+                
                 <button class="icon-btn p-2 rounded-lg text-[#98989d] hover:bg-glass-highlight hover:text-white transition-all active:text-accent active:bg-white/5" id="btn-grid" onclick="app.setView('grid')"></button>
                 <button class="icon-btn p-2 rounded-lg text-[#98989d] hover:bg-glass-highlight hover:text-white transition-all active:text-accent active:bg-white/5" id="btn-list" onclick="app.setView('list')"></button>
             </div>
@@ -162,11 +158,21 @@
           </div>
           
           <div class="flex pt-2.5 border-t border-white/10 gap-4 justify-center items-center">
-              <button class="hud-btn w-9 h-9 rounded-xl text-white/60 hover:text-white hover:bg-white/10 flex justify-center items-center transition-colors" id="mode-vertical" onclick="app.setReadMode('vertical', event)"></button>
-              <button class="hud-btn w-9 h-9 rounded-xl text-white/60 hover:text-white hover:bg-white/10 flex justify-center items-center transition-colors" id="mode-single" onclick="app.setReadMode('single', event)"></button>
-              <button class="hud-btn w-9 h-9 rounded-xl text-white/60 hover:text-white hover:bg-white/10 flex justify-center items-center transition-colors" id="mode-double" onclick="app.setReadMode('double', event)"></button>
+              <button class="hud-btn w-9 h-9 rounded-xl text-white/60 hover:text-white hover:bg-white/10 flex justify-center items-center transition-colors" id="mode-vertical" onclick="app.setReadMode('vertical', event)" title="Cascada"><svg viewBox="0 0 24 24" class="w-5 fill-current"><path d="M16 1H8C6.34 1 5 2.34 5 4v16c0 1.66 1.34 3 3 3h8c1.66 0 3-1.34 3-3V4c0-1.66-1.34-3-3-3zm0 16v-2h10v2c0 .55-.45 1-1 1H8c-.55 0-1-.45-1-1zm0-4h10v-6H7v6z"/></svg></button>
+              <button class="hud-btn w-9 h-9 rounded-xl text-white/60 hover:text-white hover:bg-white/10 flex justify-center items-center transition-colors" id="mode-single" onclick="app.setReadMode('single', event)" title="Una Página"><svg viewBox="0 0 24 24" class="w-5 fill-current"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z"/></svg></button>
+              <button class="hud-btn w-9 h-9 rounded-xl text-white/60 hover:text-white hover:bg-white/10 flex justify-center items-center transition-colors" id="mode-double" onclick="app.setReadMode('double', event)" title="Doble Página"><svg viewBox="0 0 24 24" class="w-5 fill-current"><path d="M21 5c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h-9V5h7c.55 0 1 .45 1 1zm-11 0H3c.55 0 1 .45 1 1v10c0 1.1.9 2 2 2h7V5z"/></svg></button>
+              
               <div class="w-px h-5 bg-white/10"></div>
-              <button class="hud-btn w-9 h-9 rounded-xl text-[#ff453a] hover:bg-white/10 flex justify-center items-center transition-colors" onclick="app.closeReader(event)"></button>
+              
+              <button class="hud-btn w-9 h-9 rounded-xl text-white/60 hover:text-white hover:bg-white/10 flex justify-center items-center transition-colors font-bold text-xs tracking-wider" id="btn-manga" onclick="app.toggleMangaMode(event)" title="Modo Manga (RTL)">RTL</button>
+              
+              <div class="w-px h-5 bg-white/10"></div>
+              
+              <button class="hud-btn w-9 h-9 rounded-xl text-[#ff453a] hover:bg-white/10 flex justify-center items-center transition-colors" onclick="app.closeReader(event)" title="Cerrar Lector">
+                  <svg viewBox="0 0 24 24" class="w-6 h-6 fill-current">
+                      <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                  </svg>
+              </button>
           </div>
       </div>
   </div>
@@ -175,15 +181,16 @@
     const { ipcRenderer } = require('electron');
     const SettingsManager = require('./settings.js'); 
 
+    // --- ICONOS ---
     const ICONS = {
         library: '<svg viewBox="0 0 24 24" class="w-[18px] fill-current"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/></svg> Biblioteca',
         settings: '<svg viewBox="0 0 24 24" class="w-[18px] fill-current"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.58 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg> Ajustes',
         grid: '<svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M4 11h5V5H4v6zm0 7h5v-6H4v6zm6 0h5v-6h-5v6zm6 0h5v-6h-5v6zm-6-7h5V5h-5v6zm6-6v6h5V5h-5z"/></svg>',
         list: '<svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>',
-        vertical: '<svg viewBox="0 0 24 24" class="w-5 fill-current"><path d="M16 1H8C6.34 1 5 2.34 5 4v16c0 1.66 1.34 3 3 3h8c1.66 0 3-1.34 3-3V4c0-1.66-1.34-3-3-3zm0 16v-2h10v2c0 .55-.45 1-1 1H8c-.55 0-1-.45-1-1zm0-4h10v-6H7v6z"/></svg>',
-        single: '<svg viewBox="0 0 24 24" class="w-5 fill-current"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14z"/></svg>',
-        double: '<svg viewBox="0 0 24 24" class="w-5 fill-current"><path d="M21 5c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h-9V5h7c.55 0 1 .45 1 1zm-11 0H3c.55 0 1 .45 1 1v10c0 1.1.9 2 2 2h7V5z"/></svg>',
-        close: '<svg viewBox="0 0 24 24" class="w-5 fill-current"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>'
+        heart: '<svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>',
+        heartOutline: '<svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"/></svg>',
+        // FIX: Close icon dimension
+        close: '<svg viewBox="0 0 24 24" class="w-6 h-6 fill-current"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>'
     };
     
     const setIcon = (id, key) => { const el = document.getElementById(id); if(el) el.innerHTML = ICONS[key]; };
@@ -195,7 +202,9 @@
             paths: [], currentBook: null, readMode: 'vertical', page: 0, 
             zoom: 240, readerZoomVal: 60, isScrubbing: false,
             animEnabled: true,
-            activeView: 'library' // Estado estricto de la vista
+            activeView: 'library',
+            mangaMode: false,
+            filterFav: false 
         },
         observer: null,
         pdfDoc: null,
@@ -206,12 +215,10 @@
             if (savedFolder) app.state.activeFolder = savedFolder;
 
             Object.keys(ICONS).forEach(k => { 
-                const el = document.getElementById(`nav-${k}`)||document.getElementById(`btn-${k}`)||document.getElementById(`mode-${k}`); 
+                const el = document.getElementById(`nav-${k}`)||document.getElementById(`btn-${k}`);
                 if(el) el.innerHTML=ICONS[k]; 
             });
             setIcon('nav-library', 'library'); setIcon('nav-settings', 'settings'); 
-            const hudClose = document.querySelector('#reader-hud .hud-btn:last-child');
-            if(hudClose) hudClose.innerHTML = ICONS.close;
             
             const s = await ipcRenderer.invoke('get-settings');
             app.state.paths = s.paths;
@@ -220,6 +227,11 @@
 
             await app.loadLib();
             
+            // Listener para archivos abiertos desde Windows
+            ipcRenderer.on('open-file-from-os', (e, path) => {
+                app.openBook(path);
+            });
+
             app.observer = new IntersectionObserver((entries) => {
                 entries.forEach(entry => {
                     if (entry.isIntersecting) {
@@ -245,8 +257,8 @@
                 }
             });
 
-            // Forzar navegación inicial a biblioteca
             window.nav('library');
+            app.updateToolbarUI();
         },
 
         loadLib: async () => { 
@@ -278,40 +290,101 @@
             app.applyFilters(); 
         },
         filter: (v) => { app.state.filterText = v; app.applyFilters(); },
-        sortLib: (mode) => { app.state.sortMode = mode; app.applyFilters(); },
+        
+        setSort: (mode) => {
+            app.state.sortMode = mode;
+            if (mode !== 'recent') {
+                document.getElementById('sort-select').value = mode;
+            }
+            app.updateToolbarUI();
+            app.applyFilters();
+        },
+
+        toggleFilterFav: () => {
+            app.state.filterFav = !app.state.filterFav;
+            app.updateToolbarUI();
+            app.applyFilters();
+        },
+
+        updateToolbarUI: () => {
+            const btnRecent = document.getElementById('btn-recent');
+            if(app.state.sortMode === 'recent') {
+                btnRecent.classList.add('text-accent', 'bg-white/5');
+                btnRecent.classList.remove('text-[#98989d]');
+            } else {
+                btnRecent.classList.remove('text-accent', 'bg-white/5');
+                btnRecent.classList.add('text-[#98989d]');
+            }
+
+            const btnFav = document.getElementById('btn-fav');
+            if(app.state.filterFav) {
+                btnFav.classList.add('text-[#ff453a]', 'bg-white/5');
+                btnFav.classList.remove('text-[#98989d]');
+                btnFav.innerHTML = ICONS.heart;
+            } else {
+                btnFav.classList.remove('text-[#ff453a]', 'bg-white/5');
+                btnFav.classList.add('text-[#98989d]');
+                btnFav.innerHTML = ICONS.heartOutline;
+            }
+        },
+
+        sortLib: (mode) => { 
+            app.setSort(mode);
+        },
 
         applyFilters: () => {
             let res = app.state.books.filter(b => 
                 b.name.toLowerCase().includes(app.state.filterText.toLowerCase()) &&
                 (app.state.activeFolder === 'all' || b.folder === app.state.activeFolder)
             );
-            if (app.state.sortMode === 'recent') res.sort((a,b) => (b.progress.lastRead||0)-(a.progress.lastRead||0));
-            else if (app.state.sortMode === 'az') res.sort((a,b) => a.name.localeCompare(b.name));
-            else if (app.state.sortMode === 'za') res.sort((a,b) => b.name.localeCompare(a.name));
-            else if (app.state.sortMode === 'size') res.sort((a,b) => b.sizeBytes - a.sizeBytes);
+            
+            if (app.state.filterFav) {
+                res = res.filter(b => b.isFavorite);
+            }
+
+            if (app.state.sortMode === 'recent') {
+                res.sort((a,b) => (b.progress.lastRead||0)-(a.progress.lastRead||0));
+            } else if (app.state.sortMode === 'az') {
+                res.sort((a,b) => a.name.localeCompare(b.name));
+            } else if (app.state.sortMode === 'za') {
+                res.sort((a,b) => b.name.localeCompare(a.name));
+            } else if (app.state.sortMode === 'size') {
+                res.sort((a,b) => b.sizeBytes - a.sizeBytes);
+            }
+            
             app.state.filteredBooks = res;
             app.renderLib();
         },
 
+        toggleFavorite: async (e, id) => {
+            e.stopPropagation(); 
+            await ipcRenderer.invoke('toggle-favorite', id);
+            await app.loadLib(); 
+        },
+
         renderLib: () => {
             const container = document.getElementById('view-library');
-            const scrollPos = container.scrollTop;
             
-            // --- FIX NUCLEAR PARA EL LAYOUT SHIFT ---
-            // 1. Limpiamos SOLO las clases de estilo de la vista, no las estructurales.
-            container.classList.remove('grid-dynamic', 'grid', 'gap-6', 'flex', 'flex-col', 'gap-2', 'pb-12');
-            
-            // 2. Aplicamos estilos según grid/list
-            if(app.state.view === 'grid') {
-                container.classList.add('grid-dynamic', 'grid', 'gap-6', 'pb-12');
-                document.documentElement.style.setProperty('--card-width', `${app.state.zoom}px`);
+            if (app.state.activeView !== 'library') {
+                container.style.display = 'none'; 
+                return; 
             } else {
-                container.classList.add('flex', 'flex-col', 'gap-2', 'pb-12');
+                container.style.display = '';
+                container.classList.remove('hidden');
             }
 
-            // 3. Renderizamos contenido
+            const scrollPos = container.scrollTop;
             container.innerHTML = '';
-            
+            container.classList.remove('grid-dynamic', 'grid', 'gap-6', 'flex', 'flex-col', 'gap-2', 'pb-12');
+            container.classList.add('p-8', 'overflow-y-auto', 'h-full', 'flex-1', 'min-h-0', 'pb-12');
+
+            if(app.state.view === 'grid') {
+                container.classList.add('grid-dynamic', 'grid', 'gap-6');
+                document.documentElement.style.setProperty('--card-width', `${app.state.zoom}px`);
+            } else {
+                container.classList.add('flex', 'flex-col', 'gap-2');
+            }
+
             app.state.filteredBooks.forEach(b => {
                 const pct = b.progress.total ? Math.round((b.progress.current / b.progress.total)*100) : 0;
                 const cover = b.cover;
@@ -322,32 +395,46 @@
                     `<canvas class="w-full h-full object-cover" id="c-${b.id}"></canvas>` : 
                     `<img src="${cover || ''}" loading="lazy" class="w-full h-full object-cover" onerror="this.style.opacity=0.3;this.src=''">`;
                 
+                const favIcon = b.isFavorite ? ICONS.heart : ICONS.heartOutline;
+                const favClass = b.isFavorite ? 'text-[#ff453a]' : 'text-white/50 hover:text-white';
+                
+                const favButton = `
+                    <div class="absolute top-2 right-2 p-1.5 rounded-full bg-black/40 backdrop-blur-md ${favClass} transition-colors cursor-pointer hover:bg-black/60 z-10" onclick="app.toggleFavorite(event, '${b.id}')">
+                        ${favIcon}
+                    </div>
+                `;
+
                 if (app.state.view === 'grid') {
                     el.className = "cursor-pointer transition-transform ease-apple duration-200 hover:-translate-y-1.5 group relative";
                     el.innerHTML = `
                         <div class="aspect-[2/3] rounded-xl overflow-hidden bg-[#141414]/50 relative border border-glass-border shadow-lg transition-all group-hover:border-accent group-hover:shadow-[0_10px_30px_var(--accent-glow)]">
+                            ${favButton}
                             ${pct>0 ? `<div class="absolute bottom-0 left-0 h-1 bg-accent shadow-[0_0_10px_var(--accent)]" style="width:${pct}%"></div>` : ''}
                             ${coverHtml}
                         </div>
                         <div class="mt-3 text-[13px] font-medium text-center text-white/90 truncate">${b.name}</div>
                     `;
                 } else {
-                    el.className = "flex items-center gap-5 bg-white/5 p-2.5 px-4 rounded-xl border border-transparent cursor-pointer transition-all h-20 shrink-0 hover:bg-white/10 hover:border-glass-border hover:translate-x-1";
+                    el.className = "flex items-center gap-5 bg-white/5 p-2.5 px-4 rounded-xl border border-transparent cursor-pointer transition-all h-20 shrink-0 hover:bg-white/10 hover:border-glass-border hover:translate-x-1 group relative";
                     el.innerHTML = `
-                        <div class="w-[45px] h-[60px] rounded-md overflow-hidden bg-black shrink-0 shadow-md">
+                        <div class="w-[45px] h-[60px] rounded-md overflow-hidden bg-black shrink-0 shadow-md relative">
                             ${coverHtml}
                         </div>
                         <div class="flex-1 flex flex-col gap-1 overflow-hidden">
-                            <div class="text-sm font-semibold text-white truncate">${b.name}</div>
+                            <div class="text-sm font-semibold text-white truncate flex items-center gap-2">
+                                ${b.name}
+                                ${b.isFavorite ? '<span class="text-[#ff453a] scale-75">'+ICONS.heart+'</span>' : ''}
+                            </div>
                             <div class="text-[11px] text-gray-400 flex gap-2.5">
                                 <span class="bg-white/10 px-1.5 py-0.5 rounded text-[10px]">${b.type}</span>
                                 <span class="bg-white/10 px-1.5 py-0.5 rounded text-[10px]">${b.size}</span>
                             </div>
                         </div>
-                        <div class="w-[150px] flex flex-col gap-1 items-end">
-                             <div class="text-[11px] text-gray-400 font-mono">${pct}% completado</div>
-                             <div class="w-full h-1 bg-white/10 rounded-full overflow-hidden">
-                                <div class="h-full bg-accent" style="width:${pct}%"></div>
+                        
+                        <div class="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-4">
+                             <div class="text-[11px] text-gray-400 font-mono">${pct}%</div>
+                             <div class="p-2 rounded-full hover:bg-white/10 text-white/30 hover:text-[#ff453a] transition-colors" onclick="app.toggleFavorite(event, '${b.id}')">
+                                ${b.isFavorite ? ICONS.heart : ICONS.heartOutline}
                              </div>
                         </div>
                     `;
@@ -355,16 +442,8 @@
                 container.appendChild(el);
                 if(!cover && b.type === 'PDF') requestIdleCallback(() => app.genPDFCover(b.path, b.id));
             });
-
-            // 4. --- EL PASO FINAL ---
-            // Forzar ocultamiento si NO estamos en biblioteca. 
-            // Esto anula cualquier cambio anterior si la vista activa es 'settings'.
-            if (app.state.activeView !== 'library') {
-                container.classList.add('hidden');
-            } else {
-                container.classList.remove('hidden');
-                container.scrollTop = scrollPos;
-            }
+            
+            if (app.state.activeView === 'library') container.scrollTop = scrollPos;
         },
 
         genPDFCover: async (path, id) => {
@@ -513,14 +592,17 @@
         },
 
         navigate: (direction) => { 
+            let dir = direction;
+            if (app.state.mangaMode) dir = direction * -1;
+
             const isDouble = app.state.readMode === 'double';
             let step = 1;
             if (isDouble) {
                 step = 2;
-                if (app.state.page === 0 && direction === 1) step = 1;
-                if (app.state.page === 1 && direction === -1) step = 1;
+                if (app.state.page === 0 && dir === 1) step = 1;
+                if (app.state.page === 1 && dir === -1) step = 1;
             }
-            let nextPage = app.state.page + (direction * step);
+            let nextPage = app.state.page + (dir * step);
             if (nextPage < 0) nextPage = 0;
             if (nextPage >= app.state.currentBook.total) return; 
             app.state.page = nextPage;
@@ -533,13 +615,28 @@
             if(b) ipcRenderer.invoke('save-progress', { filePath: b.path, current: app.state.page, total: b.total });
         },
 
+        toggleMangaMode: (e) => {
+            if(e) e.stopPropagation();
+            app.state.mangaMode = !app.state.mangaMode;
+            const btn = document.getElementById('btn-manga');
+            if (app.state.mangaMode) {
+                btn.classList.add('text-accent', 'bg-white/10');
+                btn.classList.remove('text-white/60');
+            } else {
+                btn.classList.remove('text-accent', 'bg-white/10');
+                btn.classList.add('text-white/60');
+            }
+            app.renderReader(); 
+        },
+
         renderReader: async (direction = 'none') => {
             const c = document.getElementById('reader-content');
             const { total } = app.state.currentBook;
             
             if(app.state.readMode !== 'vertical') c.innerHTML = ''; 
 
-            c.className = `mode-${app.state.readMode} w-full h-full ${app.state.readMode === 'vertical' ? 'overflow-y-auto overflow-x-hidden flex flex-col items-center py-12' : 'overflow-hidden flex justify-center items-center'}`;
+            const mangaClass = (app.state.mangaMode && app.state.readMode === 'double') ? 'flex-row-reverse' : '';
+            c.className = `mode-${app.state.readMode} w-full h-full ${app.state.readMode === 'vertical' ? 'overflow-y-auto overflow-x-hidden flex flex-col items-center py-12' : 'overflow-hidden flex justify-center items-center'} ${mangaClass}`;
             
             if(app.state.readMode === 'vertical') document.getElementById('reader').style.setProperty('--reader-zoom', `${app.state.readerZoomVal}%`);
             
@@ -580,7 +677,7 @@
             else {
                 c.onscroll = null;
                 const spread = document.createElement('div'); 
-                spread.className = 'reader-spread w-full h-full flex justify-center items-center gap-0';
+                spread.className = `reader-spread w-full h-full flex justify-center items-center gap-0 ${mangaClass}`;
                 
                 if(app.state.animEnabled && direction !== 'none') {
                     const animClass = direction === 'next' ? 'turn-anim-next' : 'turn-anim-prev';
@@ -591,13 +688,24 @@
                 const mountPage = async (idx, isFull = false) => {
                     const cont = document.createElement('div'); 
                     
+                    // --- FIX NUCLEAR 2: DOBLE PAGINA CON IMAGEN PARTIDA ---
                     let cssClass = 'spread-page relative overflow-hidden flex justify-center items-center h-full ';
                     
                     if (app.state.readMode === 'single') {
                         cssClass += 'flex-1 w-full';
                     } else { 
-                        if (isFull) cssClass += 'flex-none w-full max-w-full justify-center'; 
-                        else cssClass += 'flex-none w-1/2 max-w-[50%] first:justify-end last:justify-start';
+                        // MODO DOBLE
+                        if (isFull) {
+                            cssClass += 'flex-none w-full max-w-full justify-center';
+                        } else {
+                            cssClass += 'flex-none w-1/2 max-w-[50%] ';
+                            // --- MAGIA: ALINEACIÓN IMÁN PARA MANGA ---
+                            if (app.state.mangaMode) {
+                                cssClass += 'first:justify-start last:justify-end';
+                            } else {
+                                cssClass += 'first:justify-end last:justify-start';
+                            }
+                        }
                     }
                     
                     cont.className = cssClass;
@@ -608,14 +716,14 @@
                              const page = await app.state.pdfDoc.getPage(idx + 1);
                              const vp = page.getViewport({ scale: 2 });
                              const canvas = document.createElement('canvas');
-                             canvas.className = isFull || app.state.readMode === 'single' ? "max-w-full max-h-full w-auto h-auto object-contain" : "max-h-screen w-auto object-contain";
+                             canvas.className = "max-w-full max-h-full w-auto h-auto object-contain";
                              canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
                              cont.appendChild(canvas);
                              await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
                          } catch(e){}
                     } else {
                          const img = document.createElement('img');
-                         img.className = isFull || app.state.readMode === 'single' ? "max-w-full max-h-full w-auto h-auto object-contain transition-opacity duration-200 opacity-0" : "max-h-screen w-auto object-contain transition-opacity duration-200 opacity-0";
+                         img.className = "max-w-full max-h-full w-auto h-auto object-contain transition-opacity duration-200 opacity-0";
                          cont.appendChild(img);
                          const src = await ipcRenderer.invoke('get-page-image', idx);
                          if(src) { img.src = src; img.onload = ()=> img.classList.remove('opacity-0'); }
@@ -628,6 +736,7 @@
                 else {
                     const p1 = app.state.page;
                     const meta1 = await app.getMeta(p1);
+                    
                     if (meta1 && meta1.isLandscape) {
                         await mountPage(p1, true); 
                     } else {
@@ -658,8 +767,12 @@
             if(e) e.stopPropagation(); 
             app.state.readMode = m; 
             document.querySelectorAll('.hud-btn').forEach(b=>b.classList.remove('bg-accent', 'text-white', 'shadow-[0_0_15px_var(--accent-glow)]')); 
-            document.getElementById(`mode-${m}`).classList.add('bg-accent', 'text-white', 'shadow-[0_0_15px_var(--accent-glow)]'); 
-            document.getElementById(`mode-${m}`).classList.remove('text-white/60', 'hover:bg-white/10');
+            
+            const btn = document.getElementById(`mode-${m}`);
+            if(btn) {
+                btn.classList.add('bg-accent', 'text-white', 'shadow-[0_0_15px_var(--accent-glow)]');
+                btn.classList.remove('text-white/60', 'hover:bg-white/10');
+            }
             app.renderReader(); 
         },
         
@@ -680,21 +793,23 @@
 
     window.win = (a) => ipcRenderer.send('window-control', a);
     
-    // --- NAVEGACIÓN TOTALMENTE CONTROLADA ---
+    // --- NAVEGACIÓN ESTRICTA (FORCE STYLE) ---
     window.nav = (p) => { 
-        app.state.activeView = p; // Guardar estado global
+        app.state.activeView = p; 
 
-        // 1. Ocultar TODO primero
-        document.getElementById('view-library').classList.add('hidden');
-        document.getElementById('view-settings').classList.add('hidden');
+        document.getElementById('view-library').style.display = 'none';
+        document.getElementById('view-settings').classList.add('hidden'); 
         
-        // 2. Mostrar la vista elegida
-        const target = document.getElementById(`view-${p}`);
-        if(target) target.classList.remove('hidden');
+        if(p === 'library') {
+            const lib = document.getElementById('view-library');
+            lib.style.display = ''; 
+            lib.classList.remove('hidden');
+            app.renderLib();
+        } else {
+            document.getElementById(`view-${p}`).classList.remove('hidden');
+        }
 
-        // 3. UI
-        const toolbar = document.getElementById('main-toolbar');
-        toolbar.style.display = p === 'library' ? 'flex' : 'none';
+        document.getElementById('main-toolbar').style.display = p==='library'?'flex':'none'; 
         
         document.querySelectorAll('.nav-item').forEach(e=>e.classList.remove('active', 'bg-accent', 'text-white', 'shadow-[0_4px_15px_var(--accent-glow)]')); 
         const activeNav = document.getElementById(`nav-${p}`);
