@@ -1,0 +1,63 @@
+<div class="space-y-6">
+    
+    <div class="bg-white/5 p-6 rounded-2xl border border-white/10 backdrop-blur-sm">
+        <h3 class="text-sm font-semibold text-white/90 border-b border-white/10 pb-3 mb-4 uppercase tracking-wide">Personalización</h3>
+        
+        <div class="flex justify-between items-center mb-5 text-sm text-gray-300">
+            <span>Transparencia Fondo</span>
+            <div class="flex items-center gap-3">
+                <input type="range" min="30" max="100" value="95" id="set-opacity" class="w-32 h-1.5 bg-white/20 rounded-lg appearance-none cursor-pointer accent-accent">
+                <span id="opacity-val" class="text-xs font-mono text-white/50 w-8 text-right">95%</span>
+            </div>
+        </div>
+        
+        <div class="flex justify-between items-center mb-5 text-sm text-gray-300">
+            <span>Tamaño de Portadas</span>
+            <div class="flex items-center gap-3">
+                <input type="range" min="150" max="350" value="240" id="set-zoom" class="w-32 h-1.5 bg-white/20 rounded-lg appearance-none cursor-pointer accent-accent">
+            </div>
+        </div>
+        
+        <div class="flex justify-between items-center mb-5 text-sm text-gray-300">
+            <span>Color de Acento</span>
+            <div class="flex gap-3" id="color-picker-container">
+                <button class="w-6 h-6 rounded-full bg-[#0a84ff] hover:scale-110 transition ring-2 ring-transparent ring-offset-2 ring-offset-[#1e1e1e] focus:ring-white data-[active=true]:ring-white color-btn" data-color="#0a84ff"></button>
+                <button class="w-6 h-6 rounded-full bg-[#bf5af2] hover:scale-110 transition ring-2 ring-transparent ring-offset-2 ring-offset-[#1e1e1e] focus:ring-white data-[active=true]:ring-white color-btn" data-color="#bf5af2"></button>
+                <button class="w-6 h-6 rounded-full bg-[#ff9f0a] hover:scale-110 transition ring-2 ring-transparent ring-offset-2 ring-offset-[#1e1e1e] focus:ring-white data-[active=true]:ring-white color-btn" data-color="#ff9f0a"></button>
+                <button class="w-6 h-6 rounded-full bg-[#30d158] hover:scale-110 transition ring-2 ring-transparent ring-offset-2 ring-offset-[#1e1e1e] focus:ring-white data-[active=true]:ring-white color-btn" data-color="#30d158"></button>
+                <button class="w-6 h-6 rounded-full bg-[#ff375f] hover:scale-110 transition ring-2 ring-transparent ring-offset-2 ring-offset-[#1e1e1e] focus:ring-white data-[active=true]:ring-white color-btn" data-color="#ff375f"></button>
+            </div>
+        </div>
+        
+        <div class="flex justify-between items-center text-sm text-gray-300">
+            <span>Animación de Página 3D</span>
+            <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="chk-anim" checked class="sr-only peer">
+                <div class="w-11 h-6 bg-white/10 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-accent/50 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-accent"></div>
+            </label>
+        </div>
+    </div>
+
+    <div class="bg-white/5 p-6 rounded-2xl border border-white/10 backdrop-blur-sm">
+        <h3 class="text-sm font-semibold text-white/90 border-b border-white/10 pb-3 mb-4 uppercase tracking-wide">Bibliotecas</h3>
+        <div id="folder-list" class="flex flex-col gap-2 mb-4 max-h-40 overflow-y-auto pr-1">
+            </div>
+        <button id="btn-add-folder" class="w-full py-2.5 rounded-lg border border-dashed border-white/20 text-sm text-gray-400 hover:text-white hover:border-white/40 hover:bg-white/5 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+            Añadir Nueva Ruta
+        </button>
+    </div>
+
+    <div class="bg-white/5 p-6 rounded-2xl border border-white/10 backdrop-blur-sm">
+        <h3 class="text-sm font-semibold text-white/90 border-b border-white/10 pb-3 mb-4 uppercase tracking-wide">Zona de Peligro</h3>
+        <div class="flex justify-between items-center text-sm text-gray-300">
+            <div class="flex flex-col">
+                <span class="text-white">Resetear Caché de Portadas</span>
+                <span class="text-xs text-gray-500 mt-0.5">Úsalo si las imágenes no cargan correctamente.</span>
+            </div>
+            <button id="btn-clear-cache" class="px-4 py-2 bg-red-500/10 text-red-500 border border-red-500/20 rounded-lg text-xs font-medium hover:bg-red-500/20 transition">
+                Limpiar Datos
+            </button>
+        </div>
+    </div>
+</div>

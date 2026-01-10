@@ -25,7 +25,6 @@ let currentBookSession = {
 // Utils
 const getFileId = (p) => crypto.createHash('md5').update(p).digest('hex');
 const isImage = (f) => f.match(/\.(jpg|jpeg|png|webp|bmp|gif)$/i);
-// Ordenación natural mejorada (detecta números dentro de strings)
 const naturalSort = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 
 function createWindow() {
@@ -68,14 +67,12 @@ ipcMain.handle('load-library', async () => {
                 const fileId = getFileId(fullPath);
                 const progress = store.get(`progress.${fileId}`) || { current: 0, total: 0, lastRead: 0 };
                 
-                // Portada
                 const cachedCover = path.join(COVERS_DIR, `${fileId}.jpg`);
                 let coverSrc = null;
 
                 if (fs.existsSync(cachedCover)) {
                     coverSrc = `file://${cachedCover}`;
                 } else {
-                    // Intento ligero de obtener portada CBZ sin bloquear
                     if (file.toLowerCase().endsWith('.cbz')) {
                         try {
                             const zip = new AdmZip(fullPath);
@@ -106,36 +103,57 @@ ipcMain.handle('load-library', async () => {
     return libraryData.sort((a, b) => (b.progress.lastRead || 0) - (a.progress.lastRead || 0));
 });
 
-// --- APERTURA DE LIBRO ---
+// --- APERTURA DE LIBRO (CORREGIDO) ---
 ipcMain.handle('open-book-session', async (e, filePath) => {
     try {
+        console.log(">> Solicitud de apertura:", filePath); // Log 1
+
+        // 1. Verificar existencia real del archivo
+        try {
+            await fs.promises.access(filePath, fs.constants.R_OK);
+        } catch (err) {
+            console.error("!! El archivo no es accesible o no existe:", filePath);
+            return { type: 'error', message: 'No se encuentra el archivo (Revisa nombres con tildes)' };
+        }
+
         const ext = path.extname(filePath).toLowerCase();
+        const fileId = getFileId(filePath);
+        const saved = store.get(`progress.${fileId}`);
+        const startPage = saved ? saved.current : 0;
         
         // Reset sesión
         currentBookSession = { filePath, type: null, entries: [], zipInstance: null, rarBuffer: null };
 
+        // PDF
         if (ext === '.pdf') {
-            return { type: 'pdf', total: 0, path: filePath }; 
+            console.log(">> Es un PDF");
+            return { type: 'pdf', total: 0, path: filePath, startPage }; 
         }
         
         let entries = [];
         
+        // CBZ
         if (ext === '.cbz') {
+            console.log(">> Procesando CBZ...");
             const zip = new AdmZip(filePath);
-            currentBookSession.zipInstance = zip; // Guardamos instancia
+            currentBookSession.zipInstance = zip;
             entries = zip.getEntries()
                 .filter(e => !e.isDirectory && isImage(e.entryName))
                 .map(e => e.entryName)
                 .sort(naturalSort);
-            
             currentBookSession.type = 'cbz';
         } 
+        // CBR
         else if (ext === '.cbr') {
-            const buf = fs.readFileSync(filePath);
-            currentBookSession.rarBuffer = buf; // Guardamos buffer
+            console.log(">> Procesando CBR (Lectura de buffer)...");
+            // Usamos lectura asíncrona para no congelar
+            const buf = await fs.promises.readFile(filePath);
+            currentBookSession.rarBuffer = buf;
             
-            // Extraer solo la lista de archivos primero
+            console.log(">> Buffer leído. Extrayendo cabeceras RAR...");
             const ex = await createExtractorFromData({ data: buf });
+            
+            // Obtener lista de archivos del RAR
             const list = [...ex.getFileList().fileHeaders]
                 .filter(h => !h.flags.directory && isImage(h.name))
                 .map(h => h.name)
@@ -145,58 +163,50 @@ ipcMain.handle('open-book-session', async (e, filePath) => {
             currentBookSession.type = 'cbr';
         }
 
+        console.log(`>> Libro procesado. Páginas encontradas: ${entries.length}`);
+
+        if (entries.length === 0) {
+             return { type: 'error', message: 'El archivo está vacío o dañado.' };
+        }
+
         currentBookSession.entries = entries;
-        const fileId = getFileId(filePath);
-        const saved = store.get(`progress.${fileId}`);
         
         return { 
             type: 'images', 
             total: entries.length, 
-            startPage: saved ? saved.current : 0,
+            startPage,
             name: path.basename(filePath)
         };
 
     } catch (err) {
-        console.error("Error opening book:", err);
-        return { type: 'error' };
+        console.error("!! Error FATAL abriendo libro:", err);
+        return { type: 'error', message: err.message || 'Error desconocido al abrir archivo' };
     }
 });
 
-// --- OBTENER PÁGINA (Optimizado) ---
+// --- OBTENER PÁGINA ---
 ipcMain.handle('get-page-image', async (e, index) => {
     try {
-        // Validaciones de seguridad
         if (!currentBookSession.entries || index < 0 || index >= currentBookSession.entries.length) return null;
-        
         const entryName = currentBookSession.entries[index];
 
         if (currentBookSession.type === 'cbz') {
-            // AdmZip es síncrono, pero rápido si el zip está abierto
             const entry = currentBookSession.zipInstance.getEntry(entryName);
-            if (entry) {
-                return `data:image/jpeg;base64,${entry.getData().toString('base64')}`;
-            }
+            if (entry) return `data:image/jpeg;base64,${entry.getData().toString('base64')}`;
         } 
         else if (currentBookSession.type === 'cbr') {
-            // CBR es pesado. Creamos extractor solo para este archivo específico si es posible
-            // Nota: node-unrar-js requiere recrear el extractor o usar iteradores complejos.
-            // Mantenemos la creación pero aseguramos manejo de errores.
             const ex = await createExtractorFromData({ data: currentBookSession.rarBuffer });
             const extracted = ex.extract({ files: [entryName] });
-            const f = [...extracted.files][0]; // Usar spread para iterador
-            
-            if (f && f.extraction) {
-                return `data:image/jpeg;base64,${Buffer.from(f.extraction).toString('base64')}`;
-            }
+            const f = [...extracted.files][0];
+            if (f && f.extraction) return `data:image/jpeg;base64,${Buffer.from(f.extraction).toString('base64')}`;
         }
     } catch (err) { 
-        console.error("Error fetching page:", err); 
-        return null; // Devuelve null para que el frontend pueda reintentar o mostrar error
+        console.error("Error obteniendo página:", err);
+        return null; 
     }
     return null;
 });
 
-// Cache Covers
 ipcMain.handle('save-cover-cache', async (e, { id, dataUrl }) => {
     try {
         if(!dataUrl) return null;
