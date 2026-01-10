@@ -18,6 +18,7 @@
           },
           transitionTimingFunction: {
             'apple': 'cubic-bezier(0.25, 1, 0.5, 1)',
+            'smooth': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
           }
         }
       }
@@ -65,10 +66,22 @@
         background-size: 0% 100%; background-color: rgba(255,255,255,0.15);
     }
 
-    /* Reader 3D Transitions */
-    .reader-spread { transform-style: preserve-3d; transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s ease; }
-    .turn-anim-next { transform: rotateY(-15deg) scale(0.9); opacity: 0.5; }
-    .turn-anim-prev { transform: rotateY(15deg) scale(0.9); opacity: 0.5; }
+    /* --- ANIMACIONES DE PÁGINA (MEJORADAS) --- */
+    /* Usamos 'will-change' para optimizar rendimiento */
+    .reader-spread { 
+        transform-style: preserve-3d; 
+        transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); /* Más rápido y fluido */
+        will-change: transform;
+    }
+    
+    /* Animación lateral (Swipe) en lugar de rotación */
+    /* Al no usar opacity, eliminamos el fondo negro momentáneo */
+    .turn-anim-next { 
+        transform: translateX(-40px) scale(0.98); 
+    }
+    .turn-anim-prev { 
+        transform: translateX(40px) scale(0.98); 
+    }
 
     /* CSS Grid Variable */
     .grid-dynamic { grid-template-columns: repeat(auto-fill, minmax(var(--card-width), 1fr)); }
@@ -181,7 +194,8 @@
             filterText: '', activeFolder: 'all', sortMode: 'recent', 
             paths: [], currentBook: null, readMode: 'vertical', page: 0, 
             zoom: 240, readerZoomVal: 60, isScrubbing: false,
-            animEnabled: true
+            animEnabled: true,
+            activeView: 'library' // Estado estricto de la vista
         },
         observer: null,
         pdfDoc: null,
@@ -231,6 +245,7 @@
                 }
             });
 
+            // Forzar navegación inicial a biblioteca
             window.nav('library');
         },
 
@@ -282,14 +297,11 @@
             const container = document.getElementById('view-library');
             const scrollPos = container.scrollTop;
             
-            // --- FIX DEFINITIVO DE DISEÑO ---
-            // 1. Limpiamos SOLO las clases de layout (Grid/List), NO tocamos 'hidden'
+            // --- FIX NUCLEAR PARA EL LAYOUT SHIFT ---
+            // 1. Limpiamos SOLO las clases de estilo de la vista, no las estructurales.
             container.classList.remove('grid-dynamic', 'grid', 'gap-6', 'flex', 'flex-col', 'gap-2', 'pb-12');
             
-            // 2. Añadimos clases BASE (siempre necesarias) si faltan
-            container.classList.add('p-8', 'overflow-y-auto', 'h-full', 'flex-1', 'min-h-0');
-
-            // 3. Añadimos clases de Layout según el modo
+            // 2. Aplicamos estilos según grid/list
             if(app.state.view === 'grid') {
                 container.classList.add('grid-dynamic', 'grid', 'gap-6', 'pb-12');
                 document.documentElement.style.setProperty('--card-width', `${app.state.zoom}px`);
@@ -297,8 +309,9 @@
                 container.classList.add('flex', 'flex-col', 'gap-2', 'pb-12');
             }
 
-            // 4. Renderizamos el contenido
+            // 3. Renderizamos contenido
             container.innerHTML = '';
+            
             app.state.filteredBooks.forEach(b => {
                 const pct = b.progress.total ? Math.round((b.progress.current / b.progress.total)*100) : 0;
                 const cover = b.cover;
@@ -342,9 +355,14 @@
                 container.appendChild(el);
                 if(!cover && b.type === 'PDF') requestIdleCallback(() => app.genPDFCover(b.path, b.id));
             });
-            
-            // 5. Restauramos scroll solo si es visible (para no confundir al navegador)
-            if (!container.classList.contains('hidden')) {
+
+            // 4. --- EL PASO FINAL ---
+            // Forzar ocultamiento si NO estamos en biblioteca. 
+            // Esto anula cualquier cambio anterior si la vista activa es 'settings'.
+            if (app.state.activeView !== 'library') {
+                container.classList.add('hidden');
+            } else {
+                container.classList.remove('hidden');
                 container.scrollTop = scrollPos;
             }
         },
@@ -366,6 +384,7 @@
         openBook: async (path) => {
             try {
                 const res = await ipcRenderer.invoke('open-book-session', path);
+                
                 if(res.type === 'error') {
                     console.error("Error backend:", res.message);
                     return;
@@ -397,6 +416,7 @@
                 const slider = document.getElementById('reader-slider');
                 slider.max = app.state.currentBook.total - 1;
                 document.getElementById('page-total').innerText = app.state.currentBook.total;
+                
                 document.getElementById('reader-hud').classList.remove('hidden');
                 
                 app.renderReader();
@@ -431,6 +451,7 @@
                     const scale = app.state.readMode === 'vertical' ? 1.5 : 2;
                     const vp = page.getViewport({ scale: scale });
                     const canvas = document.createElement('canvas');
+                    canvas.className = targetEl.className;
                     canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
                     await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
                     if(targetEl.parentNode) targetEl.parentNode.replaceChild(canvas, targetEl);
@@ -518,7 +539,6 @@
             
             if(app.state.readMode !== 'vertical') c.innerHTML = ''; 
 
-            // READER SCROLL FIX (Manteniendo centrado)
             c.className = `mode-${app.state.readMode} w-full h-full ${app.state.readMode === 'vertical' ? 'overflow-y-auto overflow-x-hidden flex flex-col items-center py-12' : 'overflow-hidden flex justify-center items-center'}`;
             
             if(app.state.readMode === 'vertical') document.getElementById('reader').style.setProperty('--reader-zoom', `${app.state.readerZoomVal}%`);
@@ -565,7 +585,7 @@
                 if(app.state.animEnabled && direction !== 'none') {
                     const animClass = direction === 'next' ? 'turn-anim-next' : 'turn-anim-prev';
                     spread.classList.add(animClass);
-                    setTimeout(() => spread.classList.remove(animClass), 400);
+                    setTimeout(() => spread.classList.remove(animClass), 250);
                 }
 
                 const mountPage = async (idx, isFull = false) => {
@@ -660,21 +680,22 @@
 
     window.win = (a) => ipcRenderer.send('window-control', a);
     
-    // --- NAVEGACIÓN SEGURA ---
+    // --- NAVEGACIÓN TOTALMENTE CONTROLADA ---
     window.nav = (p) => { 
-        // 1. Ocultar vistas
+        app.state.activeView = p; // Guardar estado global
+
+        // 1. Ocultar TODO primero
         document.getElementById('view-library').classList.add('hidden');
         document.getElementById('view-settings').classList.add('hidden');
         
-        // 2. Mostrar la seleccionada
+        // 2. Mostrar la vista elegida
         const target = document.getElementById(`view-${p}`);
         if(target) target.classList.remove('hidden');
 
-        // 3. Toolbar visible solo en biblioteca
+        // 3. UI
         const toolbar = document.getElementById('main-toolbar');
         toolbar.style.display = p === 'library' ? 'flex' : 'none';
         
-        // 4. Sidebar Styles
         document.querySelectorAll('.nav-item').forEach(e=>e.classList.remove('active', 'bg-accent', 'text-white', 'shadow-[0_4px_15px_var(--accent-glow)]')); 
         const activeNav = document.getElementById(`nav-${p}`);
         if(activeNav) {

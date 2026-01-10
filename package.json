@@ -1,16 +1,18 @@
 {
   "name": "glassreader",
   "version": "1.0.0",
-  "description": "",
+  "description": "Lector de cómics y libros con estilo Glass",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "dist": "electron-builder"
   },
   "keywords": [],
-  "author": "",
+  "author": "ByAnakin1",
   "license": "ISC",
   "devDependencies": {
-    "electron": "^39.2.7"
+    "electron": "^29.1.0", 
+    "electron-builder": "^24.13.3"
   },
   "dependencies": {
     "adm-zip": "^0.5.16",
@@ -18,7 +20,28 @@
     "mime-types": "^3.0.2",
     "node-unrar-js": "^2.0.2",
     "pdfjs-dist": "^2.16.105",
-    "uuid": "^13.0.0"
+    "uuid": "^9.0.1"
+  },
+  "build": {
+    "appId": "com.byanakin1.glassreader",
+    "productName": "GlassReader Pro",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "files": [
+      "**/*",
+      "!dist/*",
+      "!src/*"
+    ]
   },
   "repository": {
     "type": "git",
